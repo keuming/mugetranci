@@ -2,9 +2,9 @@
 #   docker exec proxy-caddy-1 caddy validate --config /etc/caddy/Caddyfile
 #   docker exec proxy-caddy-1 caddy reload   --config /etc/caddy/Caddyfile
 # HTTPS automatique (Let's Encrypt) par le proxy partagé ; le conteneur comix-web fait le reste.
-# ÉTAT FINAL (20/12/2026). comix-ci.com (sans préfixe) reste sur Vercel, qui le
-# redirige vers www : ne pas le déclarer ici tant que son certificat n'a pas été obtenu.
-test.comix-ci.com, find.comix-ci.com, mobile.comix-ci.com, www.comix-ci.com {
+# ÉTAT FINAL (20/12/2026). Les 5 domaines sont servis ici, y compris le domaine nu
+# comix-ci.com (certificat Let's Encrypt obtenu le 20/12/2026 11:17, DNS @ -> VPS).
+comix-ci.com, test.comix-ci.com, find.comix-ci.com, mobile.comix-ci.com, www.comix-ci.com {
 	request_body {
 		max_size 30MB
 	}

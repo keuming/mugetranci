@@ -50,7 +50,7 @@ Symptôme : « authorization finalized … valid » puis « Certificate not foun
   réussi pour find (~27 min après), mobile et www ont abouti du premier coup.
 - NE PAS enchaîner les essais : limite de 5 certificats identiques par semaine et par nom.
 - Si l'essai échoue : retirer le domaine du fichier, rétablir le DNS Vercel, retenter plus tard.
-- Le domaine racine comix-ci.com n'a PAS abouti : il reste sur Vercel (redirection 308 vers www).
+- Le domaine racine comix-ci.com a été migré le 20/12/2026 (DNS @ -> 46.202.131.189, certificat Let's Encrypt obtenu du premier coup après propagation complète sur 1.1.1.1, 8.8.8.8 et les serveurs de noms). Les 5 domaines sont sur le VPS ; Vercel ne sert plus que de secours.
 
 ## 5. Mises à jour
 Mac : `git push`. VPS : `~/comix/deploy/update.sh`. (Vercel reçoit aussi les pushes : sans effet sur les utilisateurs.)
