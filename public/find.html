@@ -363,7 +363,7 @@ button{font-family:inherit;cursor:pointer}
     var b=$("btnPayer"),cm=$("choixMois");
     if(!p.fraisPayes){cm.classList.add("cache");PAIE={type:"frais"};b.textContent="💳 Payer les frais : "+fmtFcfa(p.fraisMiseEnService||5000)}
     else{cm.classList.remove("cache");var sel=$("selMois"),cur=sel.value||"1";
-      if(!sel.options.length){(p.moisPermis||[1,3,6,12]).forEach(function(m){var o=document.createElement("option");o.value=m;o.textContent=m+(m>1?" mois":" mois")+" — "+fmtFcfa(m*(p.abonnementMensuel||250));sel.appendChild(o)});sel.onchange=function(){majBtnMois(p)}}
+      if(!sel.options.length){(p.moisPermis||[1,3,6,12]).forEach(function(m){var o=document.createElement("option");o.value=m;o.textContent=m+" mois — "+fmtFcfa(m*(p.abonnementMensuel||250));sel.appendChild(o)});sel.onchange=function(){majBtnMois(p)}}
       sel.value=cur;majBtnMois(p)}}
   function majBtnMois(p){var m=Number($("selMois").value||1);PAIE={type:"abonnement",mois:m};$("btnPayer").textContent="💳 "+(p.abonne?"Prolonger":"S'abonner")+" : "+fmtFcfa(m*(p.abonnementMensuel||250))}
   function payer(){if(!PAIE)return;var b=$("btnPayer"),m=$("msgPaie");b.disabled=true;m.style.color="var(--gris)";m.textContent="Ouverture du paiement…";
