@@ -1,0 +1,54 @@
+# COMIX-CI — site statique + proxy vers l'API, DERRIERE le proxy Caddy partagé du VPS
+# (/opt/proxy). Ce Caddy-ci n'écoute qu'en HTTP interne : le HTTPS et les certificats
+# sont gérés par le proxy partagé, qui transmet l'en-tête Host d'origine.
+{
+	auto_https off
+	admin off
+}
+
+:80 {
+	encode zstd gzip
+	root * /srv
+
+	# --- API : tout /api/* part vers le conteneur Node ---
+	handle /api/* {
+		reverse_proxy {$API_UPSTREAM:api:3000}
+	}
+
+	# --- Site ---
+	handle {
+		# find.comix-ci.com : la racine ouvre la recherche
+		@findroot {
+			host find.comix-ci.com
+			path /
+		}
+		redir @findroot /find 302
+
+		# Mêmes réécritures que vercel.json
+		rewrite /find /find.html
+		rewrite /mobile /
+		rewrite /installer /installer.html
+		rewrite /install /installer.html
+		rewrite /fiche /fiche.html
+		rewrite /fnia /fnia.html
+
+		# Cache : fichiers hachés de Vite = 1 an ; tout le reste se revalide
+		# (sinon un service worker ou une page ancienne resterait servi).
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@pages not path /assets/*
+		header @pages Cache-Control "no-cache"
+
+		header X-Content-Type-Options "nosniff"
+		header Referrer-Policy "strict-origin-when-cross-origin"
+
+		# Application Android (TWA) : même en-têtes que sur Vercel
+		header /.well-known/assetlinks.json {
+			Content-Type "application/json"
+			Access-Control-Allow-Origin "*"
+			Cache-Control "public, max-age=300"
+		}
+
+		file_server
+	}
+}

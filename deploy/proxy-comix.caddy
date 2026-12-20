@@ -1,0 +1,18 @@
+# À copier dans /opt/proxy/sites/comix.caddy puis recharger le proxy Caddy.
+# HTTPS automatique (Let's Encrypt) par le proxy partagé ; le conteneur comix-web fait le reste.
+
+# PHASE TEST (avant la bascule) : seulement ce sous-domaine, DNS A -> IP du VPS
+test.comix-ci.com {
+	request_body {
+		max_size 30MB
+	}
+	reverse_proxy comix-web:80 {
+		transport http {
+			read_timeout 120s
+			write_timeout 120s
+		}
+	}
+}
+
+# BASCULE : ajouter ces trois domaines à la ligne ci-dessus
+# (test.comix-ci.com, www.comix-ci.com, mobile.comix-ci.com, find.comix-ci.com {)

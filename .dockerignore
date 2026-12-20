@@ -1,0 +1,11 @@
+node_modules
+dist
+.git
+.vercel
+.env
+.env.*
+*.sql
+*.md
+App-*.jsx
+*.png
+*.pdf
