@@ -384,16 +384,21 @@ button{font-family:inherit;cursor:pointer}
       +'<div class="docs">'+dv+'</div><div class="voir">Voir tout ›</div></button>'}
   function majChips(){Array.prototype.forEach.call(document.querySelectorAll(".chip"),function(c){
     c.classList.toggle("on",!!filtre&&filtre.doc===c.getAttribute("data-doc")&&filtre.etat===c.getAttribute("data-etat")&&!filtre.avant)})}
+  function blocSansVehicule(sv){if(!sv.length)return "";
+    return '<div class="nb" style="margin-top:14px"><b>'+sv.length+'</b> personne'+pl(sv.length)+' sans véhicule rattaché</div>'
+      +sv.map(function(p){return '<div class="sect"><h2>'+(p.type==="chauffeur"?"🚖 Chauffeur":"👤 Transporteur")+' — aucun véhicule rattaché</h2><div class="nom">'+esc(p.nom)+'</div>'
+        +ligne("N° carte",p.numeroCarte)+ligne("Habite",p.lieu)+tels(p.contacts)+'</div>'}).join("")}
   function chercher(){var q=$("q").value.trim();
     if(q.length<2&&!filtre){$("zoneRes").innerHTML='<div class="vide"><span class="gros">✏️</span><b>Écrivez un peu plus</b>Au moins 2 lettres ou chiffres.</div>';return}
     var u="/api/vehicules?resource=recherche&q="+encodeURIComponent(q);
     if(filtre){u+="&doc="+filtre.doc;if(filtre.etat)u+="&etat="+filtre.etat;if(filtre.avant)u+="&avant="+filtre.avant}
     $("zoneRes").innerHTML='<div class="vide"><span class="spin" style="color:var(--vert)"></span></div>';
     api(u).then(function(d){
-      if(!d.resultats.length){$("zoneRes").innerHTML='<div class="vide"><span class="gros">😕</span><b>Rien trouvé</b>Vérifiez ce que vous avez écrit.</div>';return}
-      var t=d.total>d.resultats.length?'<div class="nb"><b>'+d.total+'</b> véhicules. Voici les '+d.resultats.length+' premiers : précisez la recherche.</div>':'<div class="nb"><b>'+d.total+'</b> véhicule'+pl(d.total)+' trouvé'+pl(d.total)+'</div>';
-      $("zoneRes").innerHTML=t+d.resultats.map(carteRes).join("");
-      if(d.resultats.length===1&&q)ouvrir(d.resultats[0].id)})
+      var sv=d.sansVehicule||[];
+      if(!d.resultats.length&&!sv.length){$("zoneRes").innerHTML='<div class="vide"><span class="gros">😕</span><b>Rien trouvé</b>Vérifiez ce que vous avez écrit.</div>';return}
+      var t=!d.resultats.length?"":d.total>d.resultats.length?'<div class="nb"><b>'+d.total+'</b> véhicules. Voici les '+d.resultats.length+' premiers : précisez la recherche.</div>':'<div class="nb"><b>'+d.total+'</b> véhicule'+pl(d.total)+' trouvé'+pl(d.total)+'</div>';
+      $("zoneRes").innerHTML=t+d.resultats.map(carteRes).join("")+blocSansVehicule(sv);
+      if(d.resultats.length===1&&q&&!sv.length)ouvrir(d.resultats[0].id)})
     .catch(function(e){if(e.message!=="401")$("zoneRes").innerHTML='<div class="err">'+esc(e.message)+'</div>'})}
 
   /* Fiche */
