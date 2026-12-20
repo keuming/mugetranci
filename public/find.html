@@ -285,6 +285,14 @@ button{font-family:inherit;cursor:pointer}
     <div class="prix"><div>Abonnement mensuel<small>Paiement chaque mois</small></div><b>250 FCFA</b></div>
     <div class="prix"><div>Frais de mise en service<small id="finFrais">Une seule fois</small></div><b id="valFrais">5 000 FCFA</b></div>
     <div id="infoPaiement" style="font-size:15px;color:var(--gris);margin-top:8px">Pour payer, contactez l'administrateur COMIX-CI.</div>
+    <div id="infoGrace" class="cache" style="font-size:16px;font-weight:800;margin-top:10px"></div>
+    <div id="zonePaie" class="cache" style="margin-top:10px">
+      <div id="choixMois" class="cache" style="margin-bottom:8px"><label for="selMois" style="font-size:15px;font-weight:800">Durée à payer</label>
+        <select id="selMois" style="width:100%;padding:14px;border-radius:12px;border:2px solid #cfd8dc;font-size:19px;font-weight:800;margin-top:4px"></select></div>
+      <button id="btnPayer" class="btn" type="button" style="margin:0;width:100%">💳 Payer</button>
+      <div id="msgPaie" style="font-size:15px;margin-top:8px;color:var(--gris)"></div>
+      <div style="font-size:13px;color:var(--gris);margin-top:6px">Paiement sécurisé par ORZAYAH (Mobile Money, carte…). Votre abonnement est activé dès que le paiement est confirmé.</div>
+    </div>
   </div>
   <div id="installMoi" class="install" style="margin:14px 14px 0"><span>📲 Installer l'application</span><button type="button" data-install>Installer</button></div>
   <button id="btnSortir" class="btn sec" type="button">🚪 Se déconnecter</button>
@@ -301,7 +309,7 @@ button{font-family:inherit;cursor:pointer}
 <script>
 (function(){
   var $=function(id){return document.getElementById(id)};
-  var TOKEN=null,NOM="",filtre=null,promptInstall=null,tabCourant="Chercher",PROFIL=null,PREMIERE=false;
+  var TOKEN=null,NOM="",filtre=null,promptInstall=null,tabCourant="Chercher",PROFIL=null,PREMIERE=false,PAIE=null,RETOUR=false;
   try{TOKEN=localStorage.getItem("find_token");NOM=localStorage.getItem("find_nom")||""}catch(e){}
 
   function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -339,11 +347,38 @@ button{font-family:inherit;cursor:pointer}
     $("finFrais").textContent=p.fraisPayes?"✅ Déjà payés":"À payer une seule fois (1re connexion)";
     $("valFrais").style.color=p.fraisPayes?"var(--vert)":"var(--rouge)";
     $("valFrais").style.textDecoration=p.fraisPayes?"line-through":"none";
-    $("infoPaiement").classList.toggle("cache",!!(p.fraisPayes&&p.abonne));
+    majPaiement(p);
     var bv=$("bienvenue");
     if(PREMIERE&&!p.fraisPayes){bv.classList.remove("cache");bv.innerHTML="🎉 Bienvenue "+esc(p.nom||NOM)+" !<br>Pour commencer, les frais de mise en service sont de <b>"+fmtFcfa(p.fraisMiseEnService||5000)+"</b> (une seule fois), puis <b>"+fmtFcfa(p.abonnementMensuel||250)+" par mois</b>."}
     else bv.classList.add("cache")}
-  function ouvrirMenu(){majMenu();$("voile").classList.remove("cache");$("tiroir").classList.remove("cache")}
+  function majPaiement(p){
+    var conf=!!p.paiementConfigure,ok=!!(p.fraisPayes&&p.abonne);
+    $("infoPaiement").classList.toggle("cache",conf||ok);
+    $("zonePaie").classList.toggle("cache",!conf);
+    var g=$("infoGrace");
+    if(p.enGrace&&!ok){g.classList.remove("cache");g.style.color="var(--vert)";g.textContent="🎁 Essai gratuit jusqu'au "+fmtDate(p.graceJusqua)+". Ensuite, la recherche demande l'abonnement."}
+    else if(!p.acces&&conf){g.classList.remove("cache");g.style.color="var(--rouge)";g.textContent="🔒 La recherche est bloquée tant que l'abonnement n'est pas payé."}
+    else g.classList.add("cache");
+    if(!conf)return;
+    var b=$("btnPayer"),cm=$("choixMois");
+    if(!p.fraisPayes){cm.classList.add("cache");PAIE={type:"frais"};b.textContent="💳 Payer les frais : "+fmtFcfa(p.fraisMiseEnService||5000)}
+    else{cm.classList.remove("cache");var sel=$("selMois"),cur=sel.value||"1";
+      if(!sel.options.length){(p.moisPermis||[1,3,6,12]).forEach(function(m){var o=document.createElement("option");o.value=m;o.textContent=m+(m>1?" mois":" mois")+" — "+fmtFcfa(m*(p.abonnementMensuel||250));sel.appendChild(o)});sel.onchange=function(){majBtnMois(p)}}
+      sel.value=cur;majBtnMois(p)}}
+  function majBtnMois(p){var m=Number($("selMois").value||1);PAIE={type:"abonnement",mois:m};$("btnPayer").textContent="💳 "+(p.abonne?"Prolonger":"S'abonner")+" : "+fmtFcfa(m*(p.abonnementMensuel||250))}
+  function payer(){if(!PAIE)return;var b=$("btnPayer"),m=$("msgPaie");b.disabled=true;m.style.color="var(--gris)";m.textContent="Ouverture du paiement…";
+    api("/api/vehicules?resource=recherche&paiement=1",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(PAIE)})
+    .then(function(r){m.textContent="Redirection vers ORZAYAH…";window.location.href=r.url})
+    .catch(function(e){if(e.message==="401")return;b.disabled=false;m.style.color="var(--rouge)";m.textContent=e.message})}
+  function verifierPaiements(msg){var m=$("msgPaie");if(msg&&m){m.style.color="var(--gris)";m.textContent=msg}
+    return api("/api/vehicules?resource=recherche&paiement=1").then(function(r){
+      if(r.actives>0)return chargerProfil().then(function(){if(m){m.style.color="var(--vert)";m.textContent="✅ Paiement confirmé. Merci !"}});
+      if(msg&&m){m.textContent=r.verificationImpossible?"Vérification impossible pour le moment. Réessayez dans un instant.":(r.enAttente>0?"Paiement pas encore confirmé. Si vous avez payé, patientez puis rouvrez le menu.":"")}
+    }).catch(function(){})}
+  function retourPaiement(){try{var u=new URL(window.location.href);if(u.searchParams.get("paiement")!=="retour")return false;
+      u.searchParams.delete("paiement");window.history.replaceState(null,"",u.pathname+(u.search||"")+u.hash)}catch(e){return false}
+    return true}
+  function ouvrirMenu(){majMenu();verifierPaiements();$("voile").classList.remove("cache");$("tiroir").classList.remove("cache")}
   function fermerMenu(){$("voile").classList.add("cache");$("tiroir").classList.add("cache");PREMIERE=false}
   function chargerProfil(){return api("/api/vehicules?resource=recherche&profil=1").then(function(p){PROFIL=p;if(p.nom)NOM=p.nom;try{localStorage.setItem("find_nom",NOM)}catch(e){}majMenu()}).catch(function(){})}
   function reduirePhoto(file,cb){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){
@@ -353,7 +388,9 @@ button{font-family:inherit;cursor:pointer}
   function envoyerPhoto(f){if(!f)return;reduirePhoto(f,function(d){if(!d){alert("Photo illisible. Essayez une autre photo.");return}
       api("/api/vehicules?resource=recherche&profil=1",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({photo:d})})
       .then(function(p){PROFIL=p;majMenu()}).catch(function(e){alert(e.message)})})}
-  function entrer(){PROFIL=null;majMenu();vue("vuePrincipal");onglet("Chercher");chargerProfil().then(function(){if(PREMIERE)ouvrirMenu()})}
+  function entrer(){PROFIL=null;majMenu();vue("vuePrincipal");onglet("Chercher");chargerProfil().then(function(){
+      if(RETOUR){RETOUR=false;ouvrirMenu();verifierPaiements("Vérification du paiement…");[6000,15000].forEach(function(d){setTimeout(function(){verifierPaiements()},d)})}
+      else if(PREMIERE)ouvrirMenu()})}
   function sortir(msg){TOKEN=null;try{localStorage.removeItem("find_token");localStorage.removeItem("find_nom")}catch(e){}
     $("zoneRes").innerHTML='<div class="vide"><span class="gros">🚗</span><b>Cherchez un véhicule</b>Écrivez une plaque, un nom ou un numéro de téléphone.</div>';
     $("q").value="";filtre=null;PROFIL=null;majChips();fermerMenu();$("login").value="";vue("vueLogin");
@@ -399,7 +436,7 @@ button{font-family:inherit;cursor:pointer}
       var t=!d.resultats.length?"":d.total>d.resultats.length?'<div class="nb"><b>'+d.total+'</b> véhicules. Voici les '+d.resultats.length+' premiers : précisez la recherche.</div>':'<div class="nb"><b>'+d.total+'</b> véhicule'+pl(d.total)+' trouvé'+pl(d.total)+'</div>';
       $("zoneRes").innerHTML=t+d.resultats.map(carteRes).join("")+blocSansVehicule(sv);
       if(d.resultats.length===1&&q&&!sv.length)ouvrir(d.resultats[0].id)})
-    .catch(function(e){if(e.message!=="401")$("zoneRes").innerHTML='<div class="err">'+esc(e.message)+'</div>'})}
+    .catch(function(e){if(e.message!=="401"){$("zoneRes").innerHTML='<div class="err">'+esc(e.message)+'</div>';if(/Abonnement requis/.test(e.message))chargerProfil().then(ouvrirMenu)}})}
 
   /* Fiche */
   function blocDocs(docs){return '<div class="docsx">'+docs.map(function(d){var s=statut(d);return '<div class="doc '+s.c+'"><span class="n">'+esc(d.label)+'</span><span class="s">'+s.ico+' '+s.t+'</span><span class="p">'+esc(s.p)+(d.statut==="perime"?" ("+fmtDate(d.date)+")":"")+'</span></div>'}).join("")+'</div>'}
@@ -465,6 +502,9 @@ button{font-family:inherit;cursor:pointer}
     if(promptInstall){promptInstall.prompt();promptInstall.userChoice.then(function(){promptInstall=null})}else aideInstall()}});
   majInstall();
 
+  RETOUR=retourPaiement();
+  document.addEventListener("visibilitychange",function(){if(!document.hidden&&TOKEN&&PROFIL&&!$("tiroir").classList.contains("cache"))verifierPaiements()});
+  $("btnPayer").addEventListener("click",payer);
   if(TOKEN)entrer();else vue("vueLogin");
   if("serviceWorker" in navigator)window.addEventListener("load",function(){navigator.serviceWorker.register("/find-sw.js").catch(function(){})});
 })();
