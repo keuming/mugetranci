@@ -32,17 +32,31 @@ docker exec proxy-caddy-1 caddy reload --config /etc/caddy/Caddyfile
 4. Ouvrir https://test.comix-ci.com : connexion, ajout d'un transporteur avec photo, /find. (Même base Neon que la production : supprimez vos fiches de test.)
 Si `validate` échoue : supprimer `/opt/proxy/sites/comix.caddy`, ne PAS recharger, et envoyer l'erreur.
 
-## 4. Bascule
-1. La veille : baisser le TTL DNS de www, mobile, find à 300 s.
-2. Dans `/opt/proxy/sites/comix.caddy`, remplacer la ligne `test.comix-ci.com {` par
-   `test.comix-ci.com, www.comix-ci.com, mobile.comix-ci.com, find.comix-ci.com {` ; validate + reload (comme ci-dessus).
-3. DNS : supprimer les CNAME vers Vercel, créer 3 enregistrements **A** vers l'IP du VPS.
-4. Vérifier www, mobile (appli installée), find. Garder Vercel 2 semaines comme secours.
-Retour arrière : remettre les CNAME Vercel (`cname.vercel-dns.com`).
+## 4. Bascule d'un domaine (méthode éprouvée : find, mobile, www)
+Pour CHAQUE domaine, dans cet ordre (jamais l'inverse) :
+1. DNS (Hostinger) : supprimer le CNAME Vercel, créer un enregistrement **A** → IP du VPS, TTL 300.
+2. Attendre que les 4 sources répondent l'IP du VPS :
+   `dig @aster.dns-parking.com +short D; dig @helios.dns-parking.com +short D; dig @1.1.1.1 +short D; dig @8.8.8.8 +short D`
+3. Seulement alors, ajouter le domaine à la 1re ligne de `/opt/proxy/sites/comix.caddy`, `caddy validate`, puis `caddy reload`.
+   (Ajouter un domaine avant que son DNS pointe sur le VPS fait échouer la validation Let's Encrypt.)
+4. Vérifier : `docker logs --since 3m proxy-caddy-1 2>&1 | grep -i D | grep -iE "obtained|error"`
+   puis `curl -sSI --resolve D:443:IP https://D`.
+Retour arrière : supprimer le A et recréer le CNAME vers Vercel (`7c54016681cfd2e6.vercel-dns-017.com`).
+
+### Certificat qui n'arrive pas (constaté sur find et sur le domaine racine)
+Symptôme : « authorization finalized … valid » puis « Certificate not found » (404) ou
+« authorizations … not found » (403) ; Caddy ne replanifie rien. Erreurs côté Let's Encrypt.
+- Un seul `caddy reload --force` quand les journaux ne montrent aucun « will retry » ;
+  réussi pour find (~27 min après), mobile et www ont abouti du premier coup.
+- NE PAS enchaîner les essais : limite de 5 certificats identiques par semaine et par nom.
+- Si l'essai échoue : retirer le domaine du fichier, rétablir le DNS Vercel, retenter plus tard.
+- Le domaine racine comix-ci.com n'a PAS abouti : il reste sur Vercel (redirection 308 vers www).
 
 ## 5. Mises à jour
-Mac : `git push`. VPS : `~/comix/deploy/update.sh`.
+Mac : `git push`. VPS : `~/comix/deploy/update.sh`. (Vercel reçoit aussi les pushes : sans effet sur les utilisateurs.)
 
 ## 6. Exploitation
 `docker compose logs -f api`, `docker compose ps`. Redémarrage automatique (`unless-stopped`).
-Données dans Neon ; gardez une copie du `.env` hors du VPS.
+Données dans Neon. Sauvegarder `~/comix/.env` HORS du VPS (gestionnaire de mots de passe).
+Ajouter un administrateur sans afficher les PIN :
+`read -rs -p "login:pin : " N; CUR=$(grep '^ADMIN_ACCOUNTS=' .env | cut -d= -f2-); sed -i '/^ADMIN_ACCOUNTS=/d' .env; printf 'ADMIN_ACCOUNTS=%s\n' "${CUR:+$CUR,}$N" >> .env; unset N CUR; docker compose up -d --force-recreate api`
