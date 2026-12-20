@@ -3,6 +3,7 @@ import { db } from "../db/index.js";
 import {
   vehicules, historiqueProprietaires, vehiculeChauffeurs, affectations, achatsCarburant, syndicats, chauffeurs, proprietaires,
 } from "../db/schema.js";
+import { detailErreur } from "../lib/reponse.js";
 import { requireAuth, agentPeutGerer } from "../lib/auth.js";
 import { normaliserImmatriculation, genererNumeroLigne } from "../lib/cards.js";
 import { gererRecherche, connexionRecherche, gererAccesRecherche } from "../lib/recherche.js";
@@ -366,7 +367,7 @@ export default async function handler(req, res) {
           return res.status(400).json({ error: "Ce numéro de carte grise, de châssis ou d'immatriculation est déjà utilisé par un autre véhicule." });
         }
         console.error("POST /api/vehicules:", err);
-        return res.status(500).json({ error: "Erreur lors de la création du dossier." });
+        return res.status(500).json({ error: "Erreur lors de la création du dossier." + detailErreur(err) });
       }
 
       if (body.proprietaireId) {

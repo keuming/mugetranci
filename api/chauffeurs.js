@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { chauffeurs, syndicats, garesRoutieres, vehiculeChauffeurs, achatsCarburant } from "../db/schema.js";
+import { detailErreur } from "../lib/reponse.js";
 import { requireAuth, agentPeutGerer } from "../lib/auth.js";
 import { genererNumeroCarte } from "../lib/cards.js";
 import { chercherDoublon } from "../lib/doublons.js";
@@ -94,7 +95,7 @@ export default async function handler(req, res) {
           return res.status(400).json({ error: "Un enregistrement identique existe déjà." });
         }
         console.error("POST api/chauffeurs.js:", err);
-        return res.status(500).json({ error: "Erreur lors de l'enregistrement du chauffeur." });
+        return res.status(500).json({ error: "Erreur lors de l'enregistrement du chauffeur." + detailErreur(err) });
       }
     }
 

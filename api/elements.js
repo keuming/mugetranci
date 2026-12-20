@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { elements, syndicats, garesRoutieres, associations, commissionsMixtes, lignes } from "../db/schema.js";
+import { detailErreur } from "../lib/reponse.js";
 import { requireAuth, agentPeutGerer } from "../lib/auth.js";
 import { genererNumeroCarte } from "../lib/cards.js";
 import { chercherDoublon } from "../lib/doublons.js";
@@ -156,7 +157,7 @@ export default async function handler(req, res) {
           return res.status(400).json({ error: "Un enregistrement identique existe déjà." });
         }
         console.error("POST api/elements.js:", err);
-        return res.status(500).json({ error: "Erreur lors de l'enregistrement du élément." });
+        return res.status(500).json({ error: "Erreur lors de l'enregistrement de l'élément." + detailErreur(err) });
       }
     }
 
